@@ -10,6 +10,7 @@ from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.throttling import UserRateThrottle
 from django.db.models import Avg, Max, Min, Count, Sum
+from django.http import Http404
 from django.utils import timezone
 from datetime import timedelta
 
@@ -126,8 +127,8 @@ class PlantViewSet(viewsets.ModelViewSet):
     serializer_class = PlantSerializer
     permission_classes = [IsAuthenticated, IsStaffOrReadOnly]
     filter_backends = [DjangoFilterBackend, filters.SearchFilter]
-    plant_filter = get_filters()['PlantFilter']
-    search_fields = ['name', 'pod']
+    filterset_class = get_filters()['PlantFilter']
+    search_fields = ['name', 'pod_code']
     pagination_class = CustomPageNumberPagination
 
     def get_queryset(self):
@@ -215,12 +216,8 @@ class PlantViewSet(viewsets.ModelViewSet):
 
             return Response(response_data)
 
-        except Plant.DoesNotExist:
-            logger.error(f"Plant with id {pk} not found")
-            return Response(
-                {'error': 'Plant not found'}, 
-                status=status.HTTP_404_NOT_FOUND
-            )
+        except Http404:
+            raise
         except Exception as e:
             logger.error(f"Error getting statistics for plant {pk}: {str(e)}")
             return Response(
@@ -264,6 +261,8 @@ class PlantViewSet(viewsets.ModelViewSet):
 
             return Response(device_statuses)
 
+        except Http404:
+            raise
         except Exception as e:
             logger.error(f"Error getting device status for plant {pk}: {str(e)}")
             return Response(

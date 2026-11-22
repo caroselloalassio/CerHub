@@ -97,7 +97,7 @@ class PlantListView(BasePlantView):
             print(f"Filtered by plant type '{plant_type}': {queryset.count()} plants")
             
         cer = self.request.GET.get('cer')
-        if cer:
+        if cer and cer.isdigit():
             queryset = queryset.filter(cer_configuration_id=cer)
             print(f"Filtered by CER '{cer}': {queryset.count()} plants")
             

@@ -33,7 +33,7 @@ class PlantListView(LoginRequiredMixin, ListView):
         base_queryset = Plant.objects.prefetch_related('devices').select_related('owner')
         if self.request.user.is_staff:
             owner_id = self.request.GET.get('owner')
-            if owner_id:
+            if owner_id and owner_id.isdigit():
                 return base_queryset.filter(owner_id=owner_id)
             return base_queryset
         return base_queryset.filter(owner=self.request.user)
@@ -56,8 +56,9 @@ class PlantListView(LoginRequiredMixin, ListView):
             # Per gli amministratori, otteniamo la potenza totale in base al filtro
             if self.request.user.is_staff:
                 owner_id = self.request.GET.get('owner')
-                if owner_id:
-                    total_power = Plant.get_total_system_power(user_id=owner_id)
+                if owner_id and owner_id.isdigit():
+                    # Potenza dei soli impianti del proprietario selezionato
+                    total_power = round(sum(plant.get_total_power() for plant in plants), 2)
                 else:
                     total_power = Plant.get_total_system_power()
             else:
