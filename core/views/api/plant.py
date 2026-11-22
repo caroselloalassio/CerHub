@@ -34,8 +34,11 @@ def get_plant_data(request, pk):
             )
         
         # Parametri di query - limita a max 48 ore
-        hours = min(float(request.GET.get('hours', 24)), 48)  
-        interval = int(request.GET.get('interval', 600))  # Intervallo in secondi
+        try:
+            hours = min(float(request.GET.get('hours', 24)), 48)
+            interval = int(request.GET.get('interval', 600))  # Intervallo in secondi
+        except (TypeError, ValueError):
+            return JsonResponse({'error': 'Parametri hours/interval non validi'}, status=400)
         time_threshold = timezone.now() - timedelta(hours=hours)
         
         # Recupera dispositivo
@@ -136,7 +139,10 @@ def plant_measurements_api(request, plant_id):
             }, status=404)
             
         # Parametri temporali
-        hours = min(int(request.GET.get('hours', 24)), 48)  # Max 48h
+        try:
+            hours = min(int(request.GET.get('hours', 24)), 48)  # Max 48h
+        except (TypeError, ValueError):
+            return JsonResponse({'error': 'Parametro hours non valido'}, status=400)
         time_threshold = timezone.now() - timedelta(hours=hours)
         
         # Recupera misurazioni
