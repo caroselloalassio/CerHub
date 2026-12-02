@@ -7,7 +7,7 @@ RUN=/run/cerhub
 APPS="users core energy documents adesioni"
 
 echo "==> Preparazione cartelle"
-mkdir -p "$RUN/tmp" "$DATA/logs" "$DATA/media/documents/gaudi"
+mkdir -p "$RUN/tmp" "$DATA/logs" "$DATA/media/documents/gaudi" "$DATA/firma"
 for app in $APPS; do
     mkdir -p "$DATA/migrations/$app"
     touch "$DATA/migrations/$app/__init__.py"
@@ -34,8 +34,9 @@ if [[ ! -f "$DATA/env.sh" ]]; then
 # export MQTT_PASS=
 # export MQTT_TLS=False
 #
-# Firma elettronica delle adesioni online (Documenso su firme.carosello.cloud):
-# export DOCUMENSO_API_TOKEN=
+# Codice di firma delle adesioni online via SMS (Openapi):
+# export OPENAPI_SMS_TOKEN=
+# export OPENAPI_SMS_MITTENTE='CER Hub'
 EOF
 fi
 

@@ -5,8 +5,8 @@ from django.utils.html import format_html, format_html_join
 
 from core.admin import admin_site
 
-from . import documenso, services
-from .models import Adesione
+from . import services
+from .models import Adesione, CodiceFirma
 
 
 @admin.register(Adesione, site=admin_site)
@@ -15,9 +15,9 @@ class AdesioneAdmin(admin.ModelAdmin):
     list_filter = ('stato', 'tipo', 'cer')
     search_fields = ('nome', 'cognome', 'denominazione', 'email', 'pod', 'codice_fiscale', 'partita_iva')
     date_hierarchy = 'creata_il'
-    actions = ('approva', 'non_accogliere', 'aggiorna_firma')
-    readonly_fields = ('numero', 'file', 'token', 'stato', 'utente', 'firma_busta', 'firmata_il', 'creata_il',
-                       'aggiornata_il', 'ip', 'user_agent', 'esito_il', 'esito_da')
+    actions = ('approva', 'non_accogliere')
+    readonly_fields = ('numero', 'file', 'token', 'stato', 'utente', 'firmata_il', 'firma', 'firma_impronta',
+                       'creata_il', 'aggiornata_il', 'ip', 'user_agent', 'esito_il', 'esito_da')
     fieldsets = (
         ('Domanda', {'fields': ('numero', 'tipo', 'stato', 'file', 'cer', 'utente', 'note')}),
         ('Firmatario', {'fields': (('nome', 'cognome'), 'codice_fiscale', ('nascita_comune', 'nascita_provincia',
@@ -32,8 +32,9 @@ class AdesioneAdmin(admin.ModelAdmin):
                                               ('cat_indirizzo', 'cat_civico'),
                                               ('cat_cap', 'cat_comune', 'cat_provincia'))}),
         ('Accredito', {'fields': ('iban',)}),
+        ('Firma elettronica', {'fields': ('firmata_il', 'firma', 'firma_impronta')}),
         ('Tracciamento', {'classes': ('collapse',), 'fields': (
-            'token', 'firma_busta', 'firmata_il', 'creata_il', 'aggiornata_il', 'ip', 'user_agent', 'esito_il',
+            'token', 'creata_il', 'aggiornata_il', 'ip', 'user_agent', 'esito_il',
             'esito_da')}),
     )
 
@@ -56,6 +57,16 @@ class AdesioneAdmin(admin.ModelAdmin):
     @admin.display(description='Aderente')
     def intestatario(self, obj):
         return obj.intestatario
+
+    @admin.display(description='Come è stata firmata')
+    def firma(self, obj):
+        d = obj.firma_dati or {}
+        if not d:
+            return '—'
+        canale = 'codice via SMS a' if d.get('canale') == CodiceFirma.SMS else 'codice via e-mail a'
+        return format_html(
+            '{} {} · IP {} · firma tracciata: {}<br><small>{}</small>', canale, d.get('destinazione', ''),
+            d.get('ip') or '—', 'sì' if d.get('firma_tracciata') else 'no', d.get('browser', ''))
 
     @admin.display(description='File')
     def file(self, obj):
@@ -96,20 +107,6 @@ class AdesioneAdmin(admin.ModelAdmin):
     @admin.action(description='Non accogliere le domande selezionate (avvisa l\'aderente)')
     def non_accogliere(self, request, queryset):
         self._esito(request, queryset, Adesione.RIFIUTATA, 'non accolte')
-
-    @admin.action(description='Controlla lo stato della firma')
-    def aggiorna_firma(self, request, queryset):
-        if not documenso.configurato():
-            self.message_user(request, 'Servizio di firma non configurato.', messages.ERROR)
-            return
-        firmate = 0
-        for adesione in queryset.filter(stato=Adesione.IN_FIRMA):
-            try:
-                if services.sincronizza(adesione.pk).stato == Adesione.FIRMATA:
-                    firmate += 1
-            except documenso.ErroreFirma as exc:
-                self.message_user(request, f'{adesione.numero}: {exc}', messages.WARNING)
-        self.message_user(request, f'Controllo completato: {firmate} domande risultano ora firmate.')
 
     def delete_model(self, request, obj):
         services.elimina(obj)

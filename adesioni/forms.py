@@ -93,6 +93,7 @@ class AdesioneBaseForm(forms.ModelForm):
         self.fields['generazione'].choices = Adesione.GENERAZIONI
         self.fields['fasi'].choices = Adesione.FASI
         self.fields['nascita_provincia'].help_text = 'Sigla, es. SV. Lascia vuoto se nato all’estero.'
+        self.fields['cellulare'].help_text = 'Di chi firma: per firmare la domanda ti mandiamo qui un codice via SMS.'
         self.fields['pod'].help_text = 'Lo trovi sulla bolletta dell’energia elettrica: inizia con “IT”.'
         self.fields['potenza_impegnata'].help_text = 'In kW, come indicato in bolletta (es. 3 oppure 4,5).'
         self.fields['iban'].help_text = 'Del conto intestato al titolare del POD, per l’accredito degli eventuali contributi.'
@@ -149,6 +150,13 @@ class AdesioneBaseForm(forms.ModelForm):
         iban = self._maiuscolo('iban')
         v.valida_iban(iban)
         return iban
+
+    def clean_cellulare(self):
+        from .sms import numero_e164
+        valore = (self.cleaned_data.get('cellulare') or '').strip()
+        if not numero_e164(valore):
+            raise ValidationError('Numero di cellulare non valido: scrivilo per intero, es. 347 123 4567.')
+        return valore
 
     def clean_email(self):
         return self.cleaned_data['email'].strip().lower()

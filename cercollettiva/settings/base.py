@@ -308,8 +308,11 @@ FILE_UPLOAD_HANDLERS = [
 FILE_UPLOAD_MAX_MEMORY_SIZE = 5242880  # 5MB
 DATA_UPLOAD_MAX_MEMORY_SIZE = 5242880  # 5MB
 
-# Adesioni online: firma elettronica con Documenso (istanza dell'associazione).
-# Senza token l'adesione online resta disattivata.
-DOCUMENSO_URL = os.getenv('DOCUMENSO_URL', 'https://firme.carosello.cloud')
-DOCUMENSO_API_TOKEN = os.getenv('DOCUMENSO_API_TOKEN', '')
+# Adesioni online: firma elettronica fatta dall'app (adesioni/firma.py) con codice
+# usa-e-getta via SMS (Openapi). Senza token il codice parte per email.
+OPENAPI_SMS_TOKEN = os.getenv('OPENAPI_SMS_TOKEN', '')
+OPENAPI_SMS_MITTENTE = os.getenv('OPENAPI_SMS_MITTENTE', 'CER Hub')
+OPENAPI_SMS_SANDBOX = os.getenv('OPENAPI_SMS_SANDBOX', 'false').lower() in ('1', 'true', 'yes')
+# Certificato (autofirmato "CER Hub") con cui si sigillano i PDF firmati: creato al primo uso.
+FIRMA_SIGILLO_FILE = os.getenv('FIRMA_SIGILLO_FILE', str(BASE_DIR / 'firma' / 'sigillo.p12'))
 ADESIONI_EMAIL_ASSOCIAZIONE = os.getenv('ADESIONI_EMAIL_ASSOCIAZIONE', 'info@cerhub.it')

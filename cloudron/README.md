@@ -30,16 +30,29 @@ attivo.
 ## Adesioni online e firma elettronica
 
 L'app `adesioni` pubblica la domanda di adesione su `/adesione/` (privati e ditte
-individuali, aziende e associazioni). Alla conferma genera il PDF della domanda e
-lo manda in firma a Documenso su `firme.carosello.cloud` (app Cloudron, versione
-gratuita; istanza condivisa fra più organizzazioni: CER Hub è una di queste, con
-il team `cerhub`), tramite le API v2. Il vecchio indirizzo `firme.cerhub.it`
-reindirizza al nuovo. L'indirizzo usato dall'app è la variabile `DOCUMENSO_URL`. Dopo la firma scarica il
-documento firmato, crea l'utente dell'aderente e avvisa per email l'aderente e
-l'associazione. Le domande si esaminano da `/ceradmin/adesioni/adesione/`.
+individuali, aziende e associazioni). Alla conferma genera il PDF della domanda;
+la firma la fa l'app stessa (`adesioni/firma.py`, dal 02/12/2026; prima si usava
+Documenso su `firme.carosello.cloud`):
 
-- Il token API di Documenso sta in `/app/data/env.sh` (`DOCUMENSO_API_TOKEN`).
-  Senza token l'adesione online mostra "in fase di attivazione".
+1. il firmatario conferma le dichiarazioni e riceve un codice di 6 cifre via SMS
+   al cellulare della domanda (Openapi SMS, mittente "CER Hub"; se l'SMS non
+   parte, il codice va per email e l'attestato lo dice). Il codice vale 15 minuti,
+   5 tentativi, al massimo 5 codici l'ora per domanda;
+2. inserito il codice (e, se vuole, tracciata la firma), l'app timbra il riquadro
+   della firma, aggiunge l'attestato di firma (chi, quando, come è stato
+   riconosciuto, IP, browser, impronta SHA-256 della domanda, dichiarazioni) e
+   sigilla il PDF (PAdES, certificato autofirmato "CER Hub");
+3. crea l'utente dell'aderente e avvisa per email l'aderente e l'associazione.
+
+Le domande si esaminano da `/ceradmin/adesioni/adesione/` (sezione "Firma
+elettronica" con i dati della firma).
+
+- Token Openapi in `/app/data/env.sh` (`OPENAPI_SMS_TOKEN`, lo stesso dell'app
+  preventivi di Carosello; `OPENAPI_SMS_MITTENTE='CER Hub'`). Senza token il
+  codice parte solo per email.
+- Certificato del sigillo: `/app/data/firma/sigillo.p12`, creato al primo uso
+  (nei backup; se si perde se ne crea uno nuovo e i PDF già sigillati restano validi
+  con il vecchio).
 - File delle domande (PDF, foto del documento) in `/app/data/media/adesioni/`,
   serviti solo dall'app a chi ne ha diritto.
 - Le domande compilate e non firmate vengono eliminate dopo 30 giorni.
@@ -49,8 +62,6 @@ l'associazione. Le domande si esaminano da `/ceradmin/adesioni/adesione/`.
 Il dominio `cerhub.it` esce da un relay autenticato come `noreply@cerhub.it`:
 il mittente dell'app in Cloudron (app → Email) deve restare `noreply@cerhub.it`,
 altrimenti il server di posta rifiuta i messaggi ("Mittente non consentito").
-Lo stesso vale per Documenso (`firme.carosello.cloud`), che per ora spedisce
-come `noreply@cerhub.it`.
 
 ## Aggiornamenti
 

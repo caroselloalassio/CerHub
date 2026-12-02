@@ -6,7 +6,7 @@
 {% if adesione.da_firmare %}
   {% include 'adesioni/_passi.html' with passo=2 %}
   <h1 class="h2 mb-2">Controlla e firma</h1>
-  <p class="mb-4">Rileggi la domanda completa, con gli allegati. Se è tutto corretto firmala: bastano pochi secondi, scrivendo o disegnando il tuo nome.</p>
+  <p class="mb-4">Rileggi la domanda completa, con gli allegati. Se è tutto corretto firmala: ti mandiamo un codice via SMS al cellulare indicato e lo inserisci qui. Bastano pochi secondi.</p>
 
   <div class="ad-card">
     <h2>Domanda {{ adesione.numero }}</h2>
@@ -26,15 +26,21 @@
     </div>
   </div>
 
-  {% if firma_attiva %}
-  <form method="post" action="{% url 'adesioni:firma' adesione.token %}" id="ad-firma">
-    {% csrf_token %}
-    <button type="submit" class="btn btn-cer-primary btn-lg"><i class="fas fa-signature me-2" aria-hidden="true"></i>{% if adesione.stato == 'IN_FIRMA' %}Riprendi la firma{% else %}Firma la domanda{% endif %}</button>
-  </form>
-  <p class="form-text mt-2">Verrai portato sul servizio di firma elettronica usato da CER Hub (firme.carosello.cloud) e poi di nuovo qui. Ti abbiamo anche inviato per e-mail il link per riprendere in un secondo momento.</p>
-  {% else %}
-  <div class="alert alert-warning alert-permanent" role="alert">La firma online non è al momento disponibile. I tuoi dati sono salvati: riprova più tardi dal link che ti abbiamo inviato per e-mail.</div>
-  {% endif %}
+  <div class="ad-card">
+    <h2>Firma</h2>
+    <form method="post" action="{% url 'adesioni:firma' adesione.token %}" id="ad-firma">
+      {% csrf_token %}
+      {% for chiave, testo in consensi.items %}
+      <div class="form-check mb-2">
+        <input class="form-check-input" type="checkbox" name="consenso_{{ chiave }}" id="consenso_{{ chiave }}" value="1" required>
+        <label class="form-check-label" for="consenso_{{ chiave }}">{{ testo }}</label>
+      </div>
+      {% endfor %}
+      <button type="submit" class="btn btn-cer-primary btn-lg mt-2"><i class="fas fa-mobile-screen-button me-2" aria-hidden="true"></i>Mandami il codice per firmare</button>
+      {% if codice_attivo %}<a class="btn btn-link mt-2" href="{% url 'adesioni:codice' adesione.token %}">Ho già ricevuto il codice</a>{% endif %}
+    </form>
+    <p class="form-text mt-2 mb-0">Il codice arriva via SMS al {{ adesione.cellulare }}, mittente “CER Hub”, e vale 15 minuti. Se il numero è sbagliato, <a href="{% url 'adesioni:modifica' adesione.token %}">correggilo</a> prima di firmare. Ti abbiamo anche inviato per e-mail il link per riprendere in un secondo momento.</p>
+  </div>
 
 {% else %}
   {% include 'adesioni/_passi.html' with passo=3 %}
@@ -57,7 +63,7 @@
       <a class="btn btn-outline-secondary" href="{% url 'adesioni:documento' adesione.token 'firmata' %}" target="_blank" rel="noopener">Apri</a>
       {% endif %}
     </div>
-    <p class="form-text mt-3 mb-0">Il PDF contiene la domanda con gli allegati, la copia del documento d'identità e il certificato della firma elettronica. Ne abbiamo inviata una copia a {{ adesione.email }}.</p>
+    <p class="form-text mt-3 mb-0">Il PDF contiene la domanda con gli allegati, la copia del documento d'identità e l'attestato della firma elettronica, ed è sigillato da CER Hub. Ne abbiamo inviata una copia a {{ adesione.email }}.</p>
   </div>
 
   <div class="ad-card">

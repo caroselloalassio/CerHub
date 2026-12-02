@@ -75,7 +75,7 @@ def _e(valore):
 
 
 class RiquadroFirma(Flowable):
-    """Riquadro vuoto per la firma: registra pagina e posizione per Documenso."""
+    """Riquadro vuoto per la firma: registra pagina e posizione, dove poi va il timbro della firma."""
 
     def __init__(self, larghezza=80 * mm, altezza=24 * mm):
         super().__init__()
@@ -164,8 +164,11 @@ INFORMATIVA = [
      'Energetica Rinnovabile (art. 6 comma 1 lett. c GDPR).'),
     ('Sottoscrizione online.',
      'Per la sottoscrizione online della domanda la Comunità Energetica Rinnovabile raccoglie la copia del '
-     'documento d’identità del firmatario e i dati tecnici della firma elettronica (data, ora, indirizzo IP e '
-     'indirizzo e-mail), al solo fine di identificare il firmatario e di documentare l’avvenuta sottoscrizione.'),
+     'documento d’identità del firmatario e i dati tecnici della firma elettronica (data, ora, indirizzo IP, '
+     'browser, numero di cellulare o indirizzo e-mail a cui è stato inviato il codice di conferma), al solo fine '
+     'di identificare il firmatario e di documentare l’avvenuta sottoscrizione. Il codice di conferma è inviato '
+     'via SMS tramite un fornitore di servizi di messaggistica, che riceve solo il numero di cellulare e il testo '
+     'del messaggio.'),
     ('Modalità e principi del trattamento.',
      'Il trattamento avverrà nel rispetto del GDPR e della normativa in materia di privacy e data protection, '
      'nonché dei principi di liceità, correttezza e trasparenza, adeguatezza e pertinenza, con modalità cartacee '

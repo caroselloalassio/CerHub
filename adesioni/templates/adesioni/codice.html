@@ -1,0 +1,72 @@
+{% extends 'base.html' %}
+{% block title %}Firma la domanda - CER Hub{% endblock %}
+{% block content %}
+{% include 'adesioni/_stile.html' %}
+<style>
+  .ad-codice { font-size: 2rem; letter-spacing: .5em; text-align: center; max-width: 16rem; font-variant-numeric: tabular-nums; }
+  .ad-tavola { width: 100%; max-width: 480px; height: 170px; border: 1px dashed #9fb3ad; border-radius: 10px; background: #fff; touch-action: none; display: block; }
+</style>
+<div class="container ad-wrap mt-4 mb-5">
+  {% include 'adesioni/_passi.html' with passo=2 %}
+  <h1 class="h2 mb-2">Inserisci il codice</h1>
+  {% if in_attesa %}
+  <p class="mb-4">Ti abbiamo mandato un codice di 6 cifre {% if in_attesa.canale == 'sms' %}via SMS al cellulare {{ dove }}{% else %}per e-mail a {{ dove }}{% endif %}. Vale {{ minuti }} minuti.</p>
+  {% else %}
+  <p class="mb-4">Il codice è scaduto o è già stato usato: chiedine uno nuovo.</p>
+  {% endif %}
+
+  <div class="ad-card">
+    <h2>Domanda {{ adesione.numero }} – {{ adesione.intestatario }}</h2>
+    {% if in_attesa %}
+    <form method="post" id="ad-codice-form">
+      {% csrf_token %}
+      <label class="form-label" for="codice">Codice ricevuto</label>
+      <input class="form-control ad-codice mb-3" type="text" id="codice" name="codice" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required autofocus>
+
+      <details class="mb-3">
+        <summary>Vuoi anche tracciare la tua firma? (facoltativo)</summary>
+        <p class="form-text mt-2">Disegna la firma con il dito o con il mouse: comparirà nel riquadro della firma della domanda.</p>
+        <canvas class="ad-tavola" id="ad-tavola" aria-label="Spazio per tracciare la firma"></canvas>
+        <button type="button" class="btn btn-sm btn-outline-secondary mt-2" id="ad-cancella">Cancella</button>
+        <input type="hidden" name="firma_tracciata" id="firma_tracciata">
+      </details>
+
+      <button type="submit" class="btn btn-cer-primary btn-lg"><i class="fas fa-signature me-2" aria-hidden="true"></i>Firma la domanda</button>
+      <p class="form-text mt-2 mb-0">Inserendo il codice firmi elettronicamente la domanda di adesione che hai controllato.</p>
+    </form>
+    {% endif %}
+    <form method="post" action="{% url 'adesioni:firma' adesione.token %}" class="mt-3">
+      {% csrf_token %}
+      <input type="hidden" name="nuovo" value="1">
+      <button type="submit" class="btn btn-link px-0">{% if in_attesa %}Non è arrivato? Mandami un nuovo codice{% else %}Mandami un nuovo codice{% endif %}</button>
+    </form>
+    <a class="btn btn-link px-0" href="{% url 'adesioni:riepilogo' adesione.token %}">Torna alla domanda</a>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+(function () {
+  var tela = document.getElementById('ad-tavola');
+  if (!tela) return;
+  var ctx, disegnata = false, giu = false;
+  function prepara() {
+    var r = tela.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+    if (!r.width) return;
+    tela.width = r.width * d; tela.height = r.height * d;
+    ctx = tela.getContext('2d'); ctx.scale(d, d);
+    ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#1b2a4a';
+    disegnata = false;
+  }
+  function punto(e) { var r = tela.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+  tela.addEventListener('pointerdown', function (e) { if (!ctx) prepara(); giu = true; tela.setPointerCapture(e.pointerId); var p = punto(e); ctx.beginPath(); ctx.moveTo(p[0], p[1]); });
+  tela.addEventListener('pointermove', function (e) { if (!giu) return; var p = punto(e); ctx.lineTo(p[0], p[1]); ctx.stroke(); disegnata = true; });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (t) { tela.addEventListener(t, function () { giu = false; }); });
+  document.querySelector('details').addEventListener('toggle', function () { if (this.open && !ctx) prepara(); });
+  document.getElementById('ad-cancella').addEventListener('click', function () { if (ctx) { ctx.clearRect(0, 0, tela.width, tela.height); disegnata = false; } });
+  document.getElementById('ad-codice-form').addEventListener('submit', function () {
+    document.getElementById('firma_tracciata').value = disegnata ? tela.toDataURL('image/png') : '';
+  });
+})();
+</script>
+{% endblock %}

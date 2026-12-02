@@ -1,4 +1,4 @@
-"""Logica delle adesioni online: PDF, firma, creazione dell'utente, email."""
+"""Logica delle adesioni online: PDF, firma (vedi firma.py), creazione dell'utente, email."""
 import io
 import logging
 import os
@@ -18,7 +18,7 @@ from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 from PIL import Image, ImageOps
 
-from . import documenso
+from . import firma as firma_el
 from .models import Adesione
 from .pdf import genera_pdf
 
@@ -72,74 +72,51 @@ def rigenera_pdf(adesione):
 # --- Firma ------------------------------------------------------------------
 
 def annulla_firma(adesione):
-    """Annulla una firma avviata e non conclusa (es. perché i dati vengono corretti)."""
-    if adesione.firma_busta:
-        documenso.annulla_busta(adesione.firma_busta)
-    adesione.firma_busta = ''
-    adesione.firma_url = ''
+    """Annulla una firma avviata e non conclusa (es. perché i dati vengono corretti):
+    i codici già mandati non valgono più."""
+    adesione.codici_firma.filter(usato=False).update(usato=True)
     adesione.stato = Adesione.COMPILATA
 
 
-def avvia_firma(adesione):
-    """Crea (se serve) la busta di firma e restituisce l'indirizzo a cui mandare il firmatario."""
-    if adesione.stato == Adesione.IN_FIRMA and adesione.firma_url:
-        return adesione.firma_url
-    if adesione.stato != Adesione.COMPILATA:
-        raise documenso.ErroreFirma('La domanda è già stata firmata.')
-    adesione.pdf_modulo.open('rb')
-    pdf = adesione.pdf_modulo.read()
-    adesione.pdf_modulo.close()
-    busta = documenso.crea_busta(
-        titolo=f'Domanda di adesione CER Hub – {adesione.intestatario}',
-        pdf=pdf,
-        nome_file=f'domanda-di-adesione-{adesione.numero}.pdf',
-        firmatario_nome=adesione.nome_completo,
-        firmatario_email=adesione.email,
-        campo_firma={'page': adesione.firma_pagina, 'x': adesione.firma_x, 'y': adesione.firma_y,
-                     'width': adesione.firma_l, 'height': adesione.firma_h},
-        riferimento=str(adesione.token),
-        url_ritorno=url_assoluto('adesioni:ritorno', adesione.token),
-    )
-    adesione.firma_busta = busta
-    adesione.save(update_fields=['firma_busta', 'aggiornata_il'])
-    adesione.firma_url = documenso.distribuisci(busta)
-    adesione.stato = Adesione.IN_FIRMA
-    adesione.save(update_fields=['firma_url', 'stato', 'aggiornata_il'])
-    return adesione.firma_url
-
-
-def sincronizza(adesione_id):
-    """Controlla sul servizio di firma se la domanda è stata firmata; se sì scarica
-    il documento, crea l'utente e manda le email. Restituisce l'adesione aggiornata."""
-    appena_firmata = False
+def concludi_firma(adesione_id, *, codice, ip, browser, immagine=None):
+    """Dal codice verificato alla domanda firmata: PDF con timbro, attestato e sigillo,
+    utente dell'aderente, email. Il PDF si costruisce PRIMA di cambiare lo stato:
+    se qualcosa va storto non resta una domanda "firmata" senza documento."""
     with transaction.atomic():
         adesione = Adesione.objects.select_for_update().get(pk=adesione_id)
-        if adesione.stato != Adesione.IN_FIRMA or not adesione.firma_busta:
+        if not adesione.da_firmare:
             return adesione
-        busta = documenso.leggi_busta(adesione.firma_busta)
-        stato = busta.get('status')
-        if stato == 'COMPLETED':
-            pdf = documenso.scarica_firmato(busta)
-            adesione.pdf_firmato.save('firmata.pdf', ContentFile(pdf), save=False)
-            firmatari = [r for r in busta.get('recipients', []) if r.get('signedAt')]
-            adesione.segna_firmata()
-            if firmatari:
-                from django.utils.dateparse import parse_datetime
-                adesione.firmata_il = parse_datetime(firmatari[0]['signedAt']) or adesione.firmata_il
-            adesione.utente = adesione.utente or trova_o_crea_utente(adesione)
-            adesione.save()
-            appena_firmata = True
-        elif stato in ('REJECTED', 'CANCELLED'):
-            adesione.firma_busta = ''
-            adesione.firma_url = ''
-            adesione.stato = Adesione.COMPILATA
-            adesione.save()
-    if appena_firmata:
-        try:
-            invia_mail_firmata(adesione)
-            invia_mail_associazione(adesione)
-        except Exception:  # la firma è valida anche se la posta non parte
-            logger.exception('Invio email dopo la firma non riuscito (adesione %s)', adesione.pk)
+        quando = timezone.now()
+        dati = {
+            'quando': quando.isoformat(),
+            'quando_dt': quando,
+            'canale': codice.canale,
+            'dove': firma_el.dove(codice.canale, codice.destinazione),
+            'destinazione': codice.destinazione,
+            'mittente': getattr(settings, 'OPENAPI_SMS_MITTENTE', 'CER Hub') if codice.canale == 'sms' else '',
+            'sms_id': codice.sms_id,
+            'codice_inviato_il': codice.creato_il.isoformat(),
+            'ip': ip,
+            'browser': (browser or '')[:300],
+            'consensi': list(firma_el.CONSENSI.values()),
+            'firma_tracciata': bool(immagine),
+        }
+        pdf, impronta = firma_el.costruisci_pdf_firmato(adesione, dati, immagine)
+        dati.pop('quando_dt')
+        if adesione.pdf_firmato:
+            adesione.pdf_firmato.delete(save=False)
+        adesione.pdf_firmato.save('firmata.pdf', ContentFile(pdf), save=False)
+        adesione.firma_dati = dati
+        adesione.firma_impronta = impronta
+        adesione.firmata_il = quando
+        adesione.segna_firmata()
+        adesione.utente = adesione.utente or trova_o_crea_utente(adesione)
+        adesione.save()
+    try:
+        invia_mail_firmata(adesione)
+        invia_mail_associazione(adesione)
+    except Exception:  # la firma è valida anche se la posta non parte
+        logger.exception('Invio email dopo la firma non riuscito (adesione %s)', adesione.pk)
     return adesione
 
 
@@ -325,15 +302,6 @@ def pulizia():
     limite = timezone.now() - timedelta(days=GIORNI_BOZZE)
     n = 0
     for adesione in Adesione.objects.filter(stato__in=[Adesione.COMPILATA, Adesione.IN_FIRMA], creata_il__lt=limite):
-        if adesione.stato == Adesione.IN_FIRMA and documenso.configurato():
-            try:  # potrebbe essere stata firmata senza tornare sul sito
-                adesione = sincronizza(adesione.pk)
-            except documenso.ErroreFirma:
-                continue
-            if adesione.stato not in (Adesione.COMPILATA, Adesione.IN_FIRMA):
-                continue
-        if adesione.firma_busta:
-            documenso.annulla_busta(adesione.firma_busta)
         elimina(adesione)
         n += 1
     # domande non accolte: eliminate dopo MESI_NON_ACCOLTE mesi dall'esito

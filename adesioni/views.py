@@ -12,14 +12,14 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
-from . import documenso, services
+from . import firma as firma_el
+from . import services
 from .forms import AdesioneAziendaForm, AdesionePrivatoForm
 from .models import Adesione
 
 logger = logging.getLogger(__name__)
 
 MAX_DOMANDE_ORA = 6          # per indirizzo IP
-MAX_ATTESE = 15              # ricariche della pagina di attesa dopo la firma
 
 FORMS = {Adesione.PRIVATO: AdesionePrivatoForm, Adesione.AZIENDA: AdesioneAziendaForm}
 
@@ -62,8 +62,7 @@ def _carica(request, token):
 
 
 def _contesto(**extra):
-    return {'firma_attiva': documenso.configurato(), 'email_associazione': settings.ADESIONI_EMAIL_ASSOCIAZIONE,
-            **extra}
+    return {'email_associazione': settings.ADESIONI_EMAIL_ASSOCIAZIONE, **extra}
 
 
 def scelta(request):
@@ -102,8 +101,6 @@ def _salva(request, form, adesione_esistente=None):
 @never_cache
 def compila(request, tipo):
     Form = FORMS[tipo]
-    if not documenso.configurato():
-        return render(request, 'adesioni/non_attiva.html', _contesto(), status=503)
     if request.method == 'POST':
         chiave = f'adesioni:ip:{_ip(request)}'
         if cache.get(chiave, 0) >= MAX_DOMANDE_ORA:
@@ -166,55 +163,80 @@ def riepilogo(request, token):
     adesione, risposta = _carica(request, token)
     if risposta:
         return risposta
-    if adesione.stato == Adesione.IN_FIRMA and documenso.configurato():
-        try:
-            adesione = services.sincronizza(adesione.pk)
-        except documenso.ErroreFirma:
-            pass
-    return render(request, 'adesioni/riepilogo.html', _contesto(adesione=adesione))
+    return render(request, 'adesioni/riepilogo.html', _contesto(
+        adesione=adesione, consensi=firma_el.CONSENSI,
+        codice_attivo=adesione.da_firmare and firma_el.codice_in_attesa(adesione) is not None))
+
+
+def _chiave_consensi(adesione):
+    return f'adesioni:consensi:{adesione.token}'
 
 
 @require_POST
 def firma(request, token):
+    """Il firmatario conferma le dichiarazioni e chiede il codice (o uno nuovo)."""
     adesione, risposta = _carica(request, token)
     if risposta:
         return risposta
     if not adesione.da_firmare:
         return redirect('adesioni:riepilogo', token=token)
-    try:
-        indirizzo = services.avvia_firma(adesione)
-    except documenso.ErroreFirma as exc:
-        logger.error('Avvio firma non riuscito (adesione %s): %s', adesione.pk, exc)
-        messages.error(request, 'In questo momento non riusciamo ad aprire la pagina di firma. '
-                                'Riprova tra qualche minuto: i tuoi dati sono salvati.')
+    if request.POST.get('nuovo') and request.session.get(_chiave_consensi(adesione)):
+        pass  # nuovo codice dalla pagina del codice: le dichiarazioni sono già state confermate
+    elif not all(request.POST.get(f'consenso_{k}') for k in firma_el.CONSENSI):
+        messages.error(request, 'Per firmare devi confermare entrambe le dichiarazioni.')
         return redirect('adesioni:riepilogo', token=token)
+    request.session[_chiave_consensi(adesione)] = True
     _ricorda(request, adesione)
-    return redirect(indirizzo)
+    try:
+        esito = firma_el.manda_codice(adesione)
+    except firma_el.ErroreFirma as exc:
+        messages.error(request, str(exc))
+        if firma_el.codice_in_attesa(adesione):
+            return redirect('adesioni:codice', token=token)
+        return redirect('adesioni:riepilogo', token=token)
+    if esito.get('avviso'):
+        messages.warning(request, esito['avviso'])
+    return redirect('adesioni:codice', token=token)
 
 
 @never_cache
-def ritorno(request, token):
-    """Pagina a cui il servizio di firma rimanda dopo la firma."""
+def codice(request, token):
+    """Inserimento del codice ricevuto: se è giusto la domanda è firmata."""
     adesione, risposta = _carica(request, token)
     if risposta:
         return risposta
-    if adesione.stato == Adesione.IN_FIRMA:
-        try:
-            adesione = services.sincronizza(adesione.pk)
-        except documenso.ErroreFirma:
-            pass
-    if adesione.stato == Adesione.IN_FIRMA:
-        # il documento firmato viene sigillato dal servizio di firma in pochi secondi
-        try:
-            n = int(request.GET.get('n', 0)) + 1
-        except ValueError:
-            n = 1
-        if n <= MAX_ATTESE:
-            return render(request, 'adesioni/attesa.html', _contesto(adesione=adesione, n=n))
+    if not adesione.da_firmare:
         return redirect('adesioni:riepilogo', token=token)
-    if adesione.stato == Adesione.FIRMATA:
+    if not request.session.get(_chiave_consensi(adesione)):
+        return redirect('adesioni:riepilogo', token=token)
+    in_attesa = firma_el.codice_in_attesa(adesione)
+    if request.method == 'POST':
+        try:
+            verificato = firma_el.verifica_codice(adesione, request.POST.get('codice'))
+        except firma_el.ErroreFirma as exc:
+            messages.error(request, str(exc))
+            return redirect('adesioni:codice', token=token)
+        try:
+            adesione = services.concludi_firma(
+                adesione.pk, codice=verificato, ip=_ip(request), browser=request.META.get('HTTP_USER_AGENT', ''),
+                immagine=firma_el.prepara_firma_tracciata(request.POST.get('firma_tracciata')))
+        except Exception:
+            logger.exception('Firma non conclusa (adesione %s)', adesione.pk)
+            messages.error(request, 'Il codice è corretto ma non siamo riusciti a preparare il documento firmato. '
+                                    'Chiedi un nuovo codice e riprova tra qualche minuto: i tuoi dati sono salvati.')
+            return redirect('adesioni:riepilogo', token=token)
+        request.session.pop(_chiave_consensi(adesione), None)
         _ricorda(request, adesione)
         request.session['ga_events'] = ['sign_up']
+        return redirect('adesioni:riepilogo', token=token)
+    return render(request, 'adesioni/codice.html', _contesto(
+        adesione=adesione, in_attesa=in_attesa,
+        dove=firma_el.dove(in_attesa.canale, in_attesa.destinazione) if in_attesa else '',
+        minuti=firma_el.DURATA_CODICE_MINUTI))
+
+
+def ritorno(request, token):
+    """Vecchio indirizzo di ritorno dal servizio di firma esterno: porta al riepilogo."""
     return redirect('adesioni:riepilogo', token=token)
 
 

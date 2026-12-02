@@ -43,7 +43,7 @@ class Adesione(models.Model):
     RIFIUTATA = 'RIFIUTATA'
     STATI = [
         (COMPILATA, 'Compilata, da firmare'),
-        (IN_FIRMA, 'Firma in corso'),
+        (IN_FIRMA, 'Codice di firma inviato'),
         (FIRMATA, 'Firmata, in attesa di approvazione'),
         (APPROVATA, 'Approvata'),
         (RIFIUTATA, 'Non accolta'),
@@ -159,15 +159,17 @@ class Adesione(models.Model):
     pdf_modulo = models.FileField('Domanda da firmare', upload_to=percorso_modulo, max_length=255, blank=True)
     pdf_firmato = models.FileField('Domanda firmata', upload_to=percorso_firmato, max_length=255, blank=True)
 
-    # --- Firma elettronica (Documenso) -------------------------------------
-    firma_busta = models.CharField('Identificativo della busta di firma', max_length=100, blank=True)
-    firma_url = models.URLField('Indirizzo di firma', max_length=500, blank=True)
+    # --- Firma elettronica (codice usa-e-getta via SMS, vedi firma.py) ------
+    # posizione del riquadro della firma nel PDF: percentuali della pagina, origine in alto a sinistra
     firma_pagina = models.PositiveSmallIntegerField(default=0)
     firma_x = models.FloatField(default=0)
     firma_y = models.FloatField(default=0)
     firma_l = models.FloatField(default=0)
     firma_h = models.FloatField(default=0)
     firmata_il = models.DateTimeField('Firmata il', null=True, blank=True)
+    firma_dati = models.JSONField('Dati della firma', default=dict, blank=True,
+                                  help_text='Come è stato riconosciuto il firmatario, da dove e cosa ha dichiarato.')
+    firma_impronta = models.CharField('Impronta SHA-256 della domanda firmata', max_length=64, blank=True)
 
     # --- Tracciamento -------------------------------------------------------
     creata_il = models.DateTimeField('Creata il', auto_now_add=True)
@@ -224,3 +226,28 @@ class Adesione(models.Model):
     def segna_firmata(self):
         self.stato = self.FIRMATA
         self.firmata_il = self.firmata_il or timezone.now()
+
+
+class CodiceFirma(models.Model):
+    """Codice usa-e-getta (6 cifre) per firmare una domanda: se ne conserva solo l'impronta."""
+    SMS = 'sms'
+    EMAIL = 'email'
+    CANALI = [(SMS, 'SMS'), (EMAIL, 'E-mail')]
+
+    adesione = models.ForeignKey(Adesione, on_delete=models.CASCADE, related_name='codici_firma')
+    codice_hash = models.CharField(max_length=64)
+    canale = models.CharField(max_length=5, choices=CANALI)
+    destinazione = models.CharField(max_length=255)
+    sms_id = models.CharField(max_length=64, blank=True)
+    tentativi = models.PositiveSmallIntegerField(default=0)
+    usato = models.BooleanField(default=False)
+    creato_il = models.DateTimeField(auto_now_add=True)
+    scade_il = models.DateTimeField()
+
+    class Meta:
+        verbose_name = 'Codice di firma'
+        verbose_name_plural = 'Codici di firma'
+        ordering = ['-creato_il']
+
+    def __str__(self):
+        return f'{self.adesione.numero} – {self.get_canale_display()} – {self.creato_il:%d/%m/%Y %H:%M}'

@@ -107,6 +107,7 @@ else:
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_STORAGE = 'cercollettiva.cloudron_storage.TolerantManifestStaticFilesStorage'
 MEDIA_ROOT = DATA_DIR / 'media'
+FIRMA_SIGILLO_FILE = str(DATA_DIR / 'firma' / 'sigillo.p12')   # nei backup, fuori da media
 MEDIA_URL = '/media/'
 FILE_UPLOAD_PERMISSIONS = 0o644
 FILE_UPLOAD_TEMP_DIR = str(RUN_DIR / 'tmp')
