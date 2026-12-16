@@ -13,12 +13,14 @@
      approvare al 16/12/2026;
    - pagamento: quota una tantum, oppure rate condominiali decise
      dall'assemblea (esempi su 12 e 24 mesi, senza finanziamento);
-   - servizio CER Hub (pratica GSE, gestione e rendiconto): 20% dell'incentivo
-     GSE, gia' tolto dai risultati (decisione del 16/12/2026);
+   - servizio CER Hub (pratica GSE, gestione e rendiconto): 10% dell'incentivo
+     GSE, gia' tolto dai risultati (decisione del 16/12/2026: nell'esempio da
+     20 appartamenti e 20 kW deve dare rientro in circa 5 anni e almeno
+     60.000 EUR di guadagno in 20 anni);
    - prezzi dell'impianto: listino dicembre 2026 di un installatore del
      territorio, chiavi in mano, IVA 10% compresa (tabella PREZZI); il
-     risultato e' una forbice dal listino a +20% (ponteggi, linea vita, cavi):
-     l'importo vero lo chiarisce il sopralluogo. */
+     risultato e' una forbice dal listino a +10% (ponteggi, linea vita, cavi):
+     l'importo vero lo chiarisce il sopralluogo, che e' gratuito. */
 (function (root) {
   "use strict";
 
@@ -43,8 +45,8 @@
   var GIORNATE = [[0.6, 1.35], [0.4, 0.475]];
   var DETR_PRIMA = 50, DETR_ALTRI = 36;
   var RATE_CONDOMINIALI = [12, 24];  // mesi
-  var CERHUB_PCT = 20;               // % dell'incentivo GSE per il servizio di CER Hub
-  var FORBICE = 0.20;                // dal listino a +20%
+  var CERHUB_PCT = 10;               // % dell'incentivo GSE per il servizio di CER Hub
+  var FORBICE = 0.10;                // dal listino a +10%
 
   var DEFAULT = {
     unita: 20, kw: 20, tetto: "falde",

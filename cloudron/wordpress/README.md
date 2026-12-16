@@ -27,10 +27,10 @@ nessun dato raccolto.
 - I prezzi dell'impianto vanno aggiornati in `PREZZI` quando cambia il listino; la scadenza
   dell'incentivo (31/12/2027) è nella costante `SCADENZA` e nel testo della pagina.
 - Detrazione fiscale: 50% per le abitazioni principali, 36% per le altre unità (`DETR_PRIMA`, `DETR_ALTRI`).
-- Prezzo: forbice dal listino a +20% (`FORBICE`); il sopralluogo chiarisce l'importo reale. Pagamento una
+- Prezzo: forbice dal listino a +10% (`FORBICE`); il sopralluogo gratuito chiarisce l'importo reale. Pagamento una
   tantum o a rate condominiali (`RATE_CONDOMINIALI`, esempi su 12 e 24 mesi): nessun finanziamento.
-- Servizio di CER Hub: 20% dell'incentivo GSE (`CERHUB_PCT`), già tolto dai risultati.
-- Versione 1.1.0 del 16/12/2026. A ogni modifica aumentare la versione nel file PHP (cache dei browser).
+- Servizio di CER Hub: 10% dell'incentivo GSE (`CERHUB_PCT`), già tolto dai risultati.
+- Versione 1.2.0 del 16/12/2026. A ogni modifica aumentare la versione nel file PHP (cache dei browser).
 - `stampa/`: sorgenti HTML del volantino A5 e della traccia A4 per le assemblee (PDF con Chrome, stampa con sfondi).
 - Installato il 16/12/2026 caricando lo ZIP dal pannello WordPress.com (Jetpack). Il contenuto
   della pagina "Condomìni" (id 221) è in `pagine/condomini.html`.

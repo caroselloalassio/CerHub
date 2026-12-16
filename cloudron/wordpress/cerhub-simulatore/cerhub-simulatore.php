@@ -2,7 +2,7 @@
 /**
  * Plugin Name: CER Hub – Simulatore fotovoltaico condominiale
  * Description: Shortcode [cerhub_simulatore_condominio] per la pagina Condomìni: stima di costi, benefici e tempo di rientro di un impianto fotovoltaico condominiale, con riepilogo PDF di una pagina. Il calcolo avviene nel browser, senza servizi esterni e senza raccolta di dati.
- * Version: 1.1.0
+ * Version: 1.2.0
  * Author: CER Hub
  * License: GPL-2.0-or-later
  */
@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'CERHUB_SIMULATORE_VERSION', '1.1.0' );
+define( 'CERHUB_SIMULATORE_VERSION', '1.2.0' );
 
 function cerhub_simulatore_registra() {
 	$base = plugin_dir_url( __FILE__ );

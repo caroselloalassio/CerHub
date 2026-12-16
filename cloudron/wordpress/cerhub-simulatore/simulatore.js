@@ -13,15 +13,15 @@
   /* forbice: "da 1.270 a 1.520 €" oppure "1.270 €" se i due valori coincidono */
   function forbice(a, b, passo) { passo = passo || 1; var x = Math.round(Math.min(a, b) / passo) * passo, y = Math.round(Math.max(a, b) / passo) * passo; return x === y ? euro(x) : "da " + intero(x) + " a " + euro(y); }
   function forbiceCorta(a, b, passo) { passo = passo || 1; var x = Math.round(Math.min(a, b) / passo) * passo, y = Math.round(Math.max(a, b) / passo) * passo; return x === y ? euro(x) : intero(x) + "–" + euro(y); }
-  function mezzi(a) { var m = Math.round(a * 2) / 2; return m % 1 ? dec(m, 1) : String(m); }
-  function anniTesto(a, b) { if (a === null || b === null) return "oltre 20 anni"; var x = mezzi(Math.min(a, b)), y = mezzi(Math.max(a, b)); return x === y ? "circa " + x + " anni" : "da " + x + " a " + y + " anni"; }
+  /* anni interi: 5,0 e 5,4 diventano entrambi "circa 5 anni" */
+  function anniTesto(a, b) { if (a === null || b === null) return "oltre 20 anni"; var x = Math.round(Math.min(a, b)), y = Math.round(Math.max(a, b)); return x === y ? "circa " + x + " anni" : "da " + x + " a " + y + " anni"; }
   function oggi() { var d = new Date(); function z(n) { return (n < 10 ? "0" : "") + n; } return z(d.getDate()) + "/" + z(d.getMonth() + 1) + "/" + d.getFullYear(); }
   function tettoTesto(t) { return t === "piano" ? "tetto piano" : "tetto a falde"; }
   function ogniQuanto(g) { if (g === null) return ""; if (g < 45) return "ogni " + Math.round(g) + " giorni circa"; return "ogni " + dec(g / 30.4, 1) + " mesi circa"; }
 
   var SCADENZA = "31 dicembre 2027";
   var NOTA_DETRAZIONE = "Detrazione al 50% (abitazione principale) e al 36% (altri immobili) per le spese del 2027: prevista dal disegno di legge di bilancio, ancora in attesa di approvazione definitiva.";
-  var NOTA_PREZZO = "Il prezzo parte dal listino per un'installazione standard e arriva a +" + Math.round(M.FORBICE * 100) + "% per ponteggi, linea vita e cavi più lunghi: l'importo reale lo chiarisce il sopralluogo.";
+  var NOTA_PREZZO = "Il prezzo parte dal listino per un'installazione standard e arriva a +" + Math.round(M.FORBICE * 100) + "% per ponteggi, linea vita e cavi più lunghi: l'importo reale lo chiarisce il sopralluogo, che è gratuito.";
   function detrTesto(r) { return "più la detrazione fiscale: " + forbiceCorta(r.min.detrazionePrima, r.max.detrazionePrima) + " l'anno se è abitazione principale, " + forbiceCorta(r.min.detrazioneAltri, r.max.detrazioneAltri) + " negli altri casi"; }
   function rateTesto(r, i) { return forbice(r.min.rateCondominiali[i].rata, r.max.rateCondominiali[i].rata) + " al mese per " + r.min.rateCondominiali[i].mesi + " mesi"; }
   function guadagnoTesto(r) { return forbice(r.min.guadagno20, r.max.guadagno20, 100); }
@@ -95,7 +95,7 @@
     var bw = (LW - 20) / 3, by = 110, bh = 74, box = [
       ["COSTO PER APPARTAMENTO", forbiceCorta(dieci(r.min.quota), dieci(r.max.quota)), "una sola volta, o a rate condominiali"],
       ["RITORNO PER APPARTAMENTO", euro(r.nettoAnnoUnita) + " l'anno", "tolte tutte le spese; in più la detrazione"],
-      ["L'IMPIANTO SI RIPAGA IN", anniTesto(r.min.rientro, r.max.rientro).replace("circa ", "circa ").replace("da ", "").replace(" a ", "–"), "poi rende ancora: l'incentivo dura 20 anni"]
+      ["L'IMPIANTO SI RIPAGA IN", anniTesto(r.min.rientro, r.max.rientro).replace("da ", "").replace(" a ", "–"), "poi rende ancora: l'incentivo dura 20 anni"]
     ];
     for (var i = 0; i < 3; i++) {
       var bx = X + i * (bw + 10);
@@ -111,7 +111,7 @@
     function voce(x, y, w, a, b, o) { o = o || {}; d.testo(x, y, a, o.size || 9, { bold: o.bold, color: o.color || "#222222" }); d.testo(x + w, y, b, o.size || 9, { bold: true, color: o.color || "#222222", align: "r" }); if (o.sub) d.testo(x, y + 10, o.sub, 7.4, { color: GR }); }
     titolo(X, y0, "QUANTO SI SPENDE", cw);
     var y = y0 + 22;
-    voce(X, y, cw, "Impianto da " + dec(p.kw, 0) + " kW, chiavi in mano", forbiceCorta(r.min.costo, r.max.costo), { sub: r.forbice ? "IVA inclusa; l'importo reale lo chiarisce il sopralluogo" : "installazione e pratiche comprese, IVA inclusa" }); y += 25;
+    voce(X, y, cw, "Impianto da " + dec(p.kw, 0) + " kW, chiavi in mano", forbiceCorta(r.min.costo, r.max.costo), { sub: r.forbice ? "IVA inclusa; l'importo reale lo chiarisce il sopralluogo gratuito" : "installazione e pratiche comprese, IVA inclusa" }); y += 25;
     voce(X, y, cw, "Quota per appartamento, una sola volta", forbiceCorta(dieci(r.min.quota), dieci(r.max.quota)), { bold: true, color: VS, sub: "costo diviso in parti uguali tra " + p.unita + " appartamenti" }); y += 25;
     voce(X, y, cw, "oppure a rate condominiali, per 24 mesi", forbiceCorta(r.min.rateCondominiali[1].rata, r.max.rateCondominiali[1].rata) + " al mese", { sub: "numero di rate e scadenze li decide l'assemblea" }); y += 25;
     voce(X, y, cw, "Manutenzione e assicurazione, ogni anno", euro(r.gestione)); y += 15;
@@ -155,7 +155,7 @@
       "Scadenza: l'incentivo si può chiedere al GSE fino al " + SCADENZA + " (o prima, se si esaurisce la potenza prevista di 5 GW). L'impianto deve essere in funzione per quella data.",
       "In assemblea basta la maggioranza dei presenti che rappresenti almeno metà dei millesimi (art. 1120 c.c.).",
       "La detrazione fiscale si somma all'incentivo: 50% sull'abitazione principale, 36% negli altri casi, in 10 anni (per il 2027 in attesa di approvazione).",
-      "Il prezzo definitivo arriva dopo il sopralluogo. Valutazione gratuita: info@cerhub.it"
+      "Il prezzo definitivo arriva dopo il sopralluogo, che è gratuito: info@cerhub.it"
     ]);
 
     /* note */
@@ -221,12 +221,12 @@
     function k(cl, l, v, s) { return '<div class="chsim-k ' + cl + '"><span class="chsim-k-l">' + l + '</span><strong>' + v + '</strong><span class="chsim-k-s">' + s + '</span></div>'; }
     function tr(a, b, sub, cl) { return '<tr' + (cl ? ' class="' + cl + '"' : '') + '><th scope="row">' + a + (sub ? '<small>' + sub + '</small>' : '') + '</th><td>' + b + '</td></tr>'; }
     var out = '<div class="chsim-kpi">' +
-      k("chsim-k--costo", "Costo per appartamento", h(forbice(dieci(r.min.quota), dieci(r.max.quota))), "una sola volta" + (r.forbice ? "; l'importo reale lo chiarisce il sopralluogo" : "") + ". Si può dividere in rate condominiali") +
+      k("chsim-k--costo", "Costo per appartamento", h(forbice(dieci(r.min.quota), dieci(r.max.quota))), "una sola volta" + (r.forbice ? "; l'importo reale lo chiarisce il sopralluogo gratuito" : "") + ". Si può dividere in rate condominiali") +
       k("", "Ritorno per appartamento", h(euro(r.nettoAnnoUnita)) + " <em>l'anno</em>", "tolte tutte le spese; " + h(detrTesto(r))) +
       k("", "L'impianto si ripaga in", h(anniTesto(r.min.rientro, r.max.rientro)), "l'incentivo GSE dura 20 anni") +
       k("", "Guadagno in 20 anni", h(guadagnoTesto(r)), h(forbice(r.min.guadagno20Unita, r.max.guadagno20Unita, 10)) + " per appartamento, tolte tutte le spese") + '</div>';
     out += '<div class="chsim-dettaglio"><table class="chsim-tab"><caption>Quanto si spende</caption><tbody>' +
-      tr("Impianto da " + dec(p.kw, 0) + " kW, chiavi in mano", h(forbiceCorta(r.min.costo, r.max.costo)), r.forbice ? "IVA inclusa; l'importo reale lo chiarisce il sopralluogo" : "installazione e pratiche comprese, IVA inclusa") +
+      tr("Impianto da " + dec(p.kw, 0) + " kW, chiavi in mano", h(forbiceCorta(r.min.costo, r.max.costo)), r.forbice ? "IVA inclusa; l'importo reale lo chiarisce il sopralluogo gratuito" : "installazione e pratiche comprese, IVA inclusa") +
       tr("Quota per appartamento, una sola volta", h(forbiceCorta(dieci(r.min.quota), dieci(r.max.quota))), "diviso in parti uguali tra " + p.unita) +
       tr("oppure a rate condominiali", h(forbiceCorta(r.min.rateCondominiali[1].rata, r.max.rateCondominiali[1].rata)) + " al mese", "per 24 mesi; in 12 mesi " + h(forbiceCorta(r.min.rateCondominiali[0].rata, r.max.rateCondominiali[0].rata)) + ". Numero di rate e scadenze li decide l'assemblea") +
       tr("Manutenzione e assicurazione, ogni anno", h(euro(r.gestione)), "") +
@@ -243,7 +243,7 @@
       '<p class="chsim-mwh"><strong>Quanto vale davvero l\'incentivo GSE?</strong> Questo condominio matura 1 MWh incentivato (1.000 kWh) ' + h(ogniQuanto(r.giorniPerMwh)) + ': ' + dec(e.condivisa / 1000, 1) + ' MWh l\'anno, pagati ' + dec(r.tariffa.totale * 1000, 0) + ' € l\'uno. L\'incentivo è solo una delle tre voci: il resto arriva dalla luce risparmiata e dall\'energia venduta.</p>' +
       '<div class="chsim-grafico"><h4>Il conto del condominio, anno per anno</h4>' + grafico(r.max.saldo) + '<p>Saldo dall\'inizio' + (r.forbice ? ', con il prezzo più alto della forbice' : '') + ': dove le barre diventano verdi, l\'impianto si è ripagato.</p></div>' +
       '<div class="chsim-azioni"><button type="button" class="chsim-btn chsim-btn--pdf" id="chsim-pdf">Scarica il riepilogo in PDF (1 pagina)</button>' +
-      '<a class="chsim-btn chsim-btn--contatto" href="' + h(urlContatto) + '">Chiedi la valutazione gratuita</a></div>' +
+      '<a class="chsim-btn chsim-btn--contatto" href="' + h(urlContatto) + '">Chiedi il sopralluogo gratuito</a></div>' +
       '<p class="chsim-note">' + h(IPOTESI(r)) + '</p>';
     return out;
   }
