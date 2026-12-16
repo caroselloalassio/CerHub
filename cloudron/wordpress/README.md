@@ -17,8 +17,8 @@ proprietario `www-data`.
 # Plugin WordPress `cerhub-simulatore` (pagina Condomìni)
 
 Shortcode `[cerhub_simulatore_condominio contatto="#cerhub-lead"]`: simulatore del fotovoltaico
-condominiale in autoconsumo collettivo (costo a testa, ritorno annuo, rientro, guadagno a 20 anni,
-pagamento a rate) con riepilogo PDF di una pagina generato nel browser. Nessun servizio esterno,
+condominiale in autoconsumo collettivo (costo a testa, ritorno annuo, rientro, guadagno a 20 anni)
+con riepilogo PDF di una pagina generato nel browser. Nessun servizio esterno,
 nessun dato raccolto.
 
 - `modello.js`: ipotesi e calcolo (prezzi di listino 6-20 kW, produzione, energia condivisa,
@@ -26,9 +26,11 @@ nessun dato raccolto.
 - `simulatore.js`: interfaccia e PDF; `simulatore.css`: stile.
 - I prezzi dell'impianto vanno aggiornati in `PREZZI` quando cambia il listino; la scadenza
   dell'incentivo (31/12/2027) è nella costante `SCADENZA` e nel testo della pagina.
-- Detrazione fiscale: 50% per le abitazioni principali, 36% per le altre unità (`DETR_PRIMA`, `DETR_ALTRI`);
-  rate: regole di un finanziamento al consumo "a rata chiara" (`RATE`, tasso di partenza 9,95%).
-- Versione 1.0.1 del 16/12/2026. A ogni modifica aumentare la versione nel file PHP (cache dei browser).
+- Detrazione fiscale: 50% per le abitazioni principali, 36% per le altre unità (`DETR_PRIMA`, `DETR_ALTRI`).
+- Prezzo: forbice dal listino a +20% (`FORBICE`); il sopralluogo chiarisce l'importo reale. Pagamento una
+  tantum o a rate condominiali (`RATE_CONDOMINIALI`, esempi su 12 e 24 mesi): nessun finanziamento.
+- Servizio di CER Hub: 20% dell'incentivo GSE (`CERHUB_PCT`), già tolto dai risultati.
+- Versione 1.1.0 del 16/12/2026. A ogni modifica aumentare la versione nel file PHP (cache dei browser).
 - `stampa/`: sorgenti HTML del volantino A5 e della traccia A4 per le assemblee (PDF con Chrome, stampa con sfondi).
 - Installato il 16/12/2026 caricando lo ZIP dal pannello WordPress.com (Jetpack). Il contenuto
   della pagina "Condomìni" (id 221) è in `pagine/condomini.html`.
