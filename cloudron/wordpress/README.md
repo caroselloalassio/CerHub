@@ -13,3 +13,18 @@ Installazione/aggiornamento: copiare la cartella `cerhub-site` in
 `wp-content/plugins/` del sito (sul server Cloudron:
 `/home/yellowtent/appsdata/<id app www.cerhub.it>/data/wp-content/plugins/`),
 proprietario `www-data`.
+
+# Plugin WordPress `cerhub-simulatore` (pagina Condomìni)
+
+Shortcode `[cerhub_simulatore_condominio contatto="#cerhub-lead"]`: simulatore del fotovoltaico
+condominiale in autoconsumo collettivo (costo a testa, ritorno annuo, rientro, guadagno a 20 anni,
+pagamento a rate) con riepilogo PDF di una pagina generato nel browser. Nessun servizio esterno,
+nessun dato raccolto.
+
+- `modello.js`: ipotesi e calcolo (prezzi di listino 6-20 kW, produzione, energia condivisa,
+  tariffa GSE). Si prova anche con Node: `require('./modello.js').calcola({unita:20,kw:20})`.
+- `simulatore.js`: interfaccia e PDF; `simulatore.css`: stile.
+- I prezzi dell'impianto vanno aggiornati in `PREZZI` quando cambia il listino; la scadenza
+  dell'incentivo (31/12/2027) è nella costante `SCADENZA` e nel testo della pagina.
+- Installato il 16/12/2026 caricando lo ZIP dal pannello WordPress.com (Jetpack). Il contenuto
+  della pagina "Condomìni" (id 221) è in `pagine/condomini.html`.
