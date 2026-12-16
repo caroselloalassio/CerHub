@@ -16,13 +16,19 @@
   function ogniQuanto(g) { if (g === null) return ""; if (g < 45) return "ogni " + Math.round(g) + " giorni circa"; return "ogni " + dec(g / 30.4, 1) + " mesi circa"; }
 
   var SCADENZA = "31 dicembre 2027";
+  var NOTA_DETRAZIONE = "Detrazione al 50% (abitazione principale) e al 36% (altri immobili) per le spese del 2027: prevista dal disegno di legge di bilancio, ancora in attesa di approvazione definitiva.";
+  function rataTesto(v) { return Math.abs(v - Math.round(v)) < 0.005 ? euro(v) : euro2(v); }
+  function durataTesto(m) { return m % 12 === 0 ? (m / 12) + " anni" : m + " mesi"; }
+  function detrTesto(u) { return "più la detrazione: " + euro(u.detrazionePrima) + " l'anno se è abitazione principale, " + euro(u.detrazioneAltri) + " negli altri casi"; }
+  function pianoTesto(r) { var q = r.piano; return "quota di " + euro(r.perUnita.costo) + " in " + r.nRate + " rate da " + euro(q.rata) + ", prima rata dopo 2 mesi, nessuna spesa: TAN " + dec(q.tan, 2) + "%, TAEG " + dec(q.taeg, 2) + "%, totale dovuto " + euro(q.totale); }
   var IPOTESI = function (r) {
     var p = r.p;
-    return "Stima indicativa, non è un preventivo né un'offerta di finanziamento. Ipotesi: produzione " + intero(M.RESA) + " kWh l'anno per kW (Liguria, valore prudente) con calo dello 0,5% l'anno; consumo medio " +
+    return "Stima indicativa, non è un preventivo. Ipotesi: produzione " + intero(M.RESA) + " kWh l'anno per kW (Liguria, valore prudente) con calo dello 0,5% l'anno; consumo medio " +
       intero(p.consumoCasa) + " kWh l'anno per appartamento e " + intero(p.consumoComune) + " kWh l'anno per le parti comuni; luce delle parti comuni " + dec(p.prezzoBolletta, 2) +
       " €/kWh; energia venduta al GSE (ritiro dedicato) " + dec(p.prezzoVendita, 2) + " €/kWh; tariffa incentivante GSE " + dec(r.tariffa.tip * 1000, 0) +
       " €/MWh (D.M. 414/2023, Nord Italia) più circa 10 €/MWh di contributo ARERA, per 20 anni; gestione " + dec(p.gestionePct, 1) +
-      "% del costo ogni anno; detrazione fiscale " + dec(p.detrazione, 0) + "% in 10 anni (dipende dalla legge di bilancio e dalla situazione di ciascun proprietario). " +
+      "% del costo ogni anno; detrazione fiscale in 10 anni al 50% per " + p.primeCase + " abitazioni principali e al 36% per le altre " + (p.unita - p.primeCase) + " unità (dipende anche dalla situazione fiscale di ciascun proprietario). " + NOTA_DETRAZIONE + " " +
+      (p.rate ? "Rate: esempio con le condizioni di un finanziamento al consumo disponibile a dicembre 2026 (tasso di calcolo " + dec(p.tan, 2) + "%, nessuna spesa, rata arrotondata all'euro), chiesto da ciascun proprietario per la propria quota e soggetto all'approvazione della finanziaria; non è un'offerta di CER Hub. " : "") +
       "Prezzo dell'impianto: listino dicembre 2026 per un'installazione standard chiavi in mano, IVA 10% inclusa; ponteggi, linee vita, opere murarie e oneri del distributore si definiscono al sopralluogo. " +
       "Quote per appartamento in parti uguali: la ripartizione vera la decide l'assemblea (di norma per millesimi). Eventuali imposte sui ricavi non sono considerate. Prezzi di oggi, senza inflazione.";
   };
@@ -83,8 +89,8 @@
 
     /* tre numeri chiave */
     var bw = (LW - 20) / 3, by = 110, bh = 74, box = [
-      ["COSTO PER APPARTAMENTO", p.rate ? euro2(u.rata) + " al mese" : euro(u.costo), p.rate ? "per " + p.anni + " anni (quota media)" : "una sola volta (quota media)"],
-      ["RITORNO PER APPARTAMENTO", euro(u.nettoAnno) + " l'anno", p.detrazione > 0 ? "più " + euro(u.detrazioneAnno) + " l'anno di detrazione per 10 anni" : "in minori spese condominiali"],
+      ["COSTO PER APPARTAMENTO", p.rate ? rataTesto(u.rata) + " al mese" : euro(u.costo), p.rate ? "per " + durataTesto(p.mesi) + " (quota media)" : "una sola volta (quota media)"],
+      ["RITORNO PER APPARTAMENTO", euro(u.nettoAnno) + " l'anno", "più detrazione: " + euro(u.detrazionePrima) + " (50%) o " + euro(u.detrazioneAltri) + " (36%)"],
       ["L'IMPIANTO SI RIPAGA IN", anniTesto(r.rientro), "poi rende ancora: l'incentivo dura 20 anni"]
     ];
     for (var i = 0; i < 3; i++) {
@@ -104,8 +110,8 @@
     voce(X, y, cw, "Impianto da " + dec(p.kw, 0) + " kW, chiavi in mano", euro(p.costo), { sub: "installazione e pratiche comprese, IVA 10% inclusa" }); y += 27;
     voce(X, y, cw, "Quota media per appartamento", euro(u.costo), { sub: "costo diviso in parti uguali tra " + p.unita + " appartamenti" }); y += 27;
     if (p.rate) {
-      voce(X, y, cw, "Pagando in " + r.nRate + " rate mensili", euro2(r.rata) + " al mese", { sub: "esempio con tasso (TAN) " + dec(p.tan, 1) + "%: interessi totali " + euro(r.interessi) }); y += 27;
-      voce(X, y, cw, "Rata media per appartamento", euro2(u.rata) + " al mese", { bold: true, color: VS }); y += 20;
+      voce(X, y, cw, "A rate: " + r.nRate + " rate mensili per appartamento", euro(u.rata) + " al mese", { bold: true, color: VS, sub: "TAN " + dec(r.piano.tan, 2) + "%, TAEG " + dec(r.piano.taeg, 2) + "%, nessuna spesa, totale dovuto " + euro(r.piano.totale) }); y += 27;
+      voce(X, y, cw, "Tutte le rate del condominio", euro(r.rata) + " al mese", { sub: "interessi totali " + euro(r.interessi) + (r.piano.fuoriPiano ? "; quota fuori dai limiti del piano (500-30.000 €)" : "") }); y += 27;
     }
     voce(X, y, cw, "Gestione, ogni anno", euro(r.gestione), { sub: "manutenzione, assicurazione, pratiche GSE" });
 
@@ -116,7 +122,7 @@
     voce(cx2, y, cw, "Incentivo GSE sull'energia condivisa", euro(r.incentivo), { sub: intero(e.condivisa) + " kWh consumati nelle case mentre l'impianto produce" }); y += 27;
     d.linea(cx2, y - 8, cx2 + cw, y - 8, "#bbbbbb", 0.5);
     voce(cx2, y + 2, cw, "Totale per il condominio", euro(r.benefici), { bold: true, color: VS, size: 10 }); y += 20;
-    if (p.detrazione > 0) voce(cx2, y, cw, "Detrazione fiscale dei proprietari (" + dec(p.detrazione, 0) + "%)", euro(r.detrazioneAnno), { sub: "recuperata nella dichiarazione dei redditi, per 10 anni" });
+    voce(cx2, y, cw, "Detrazione fiscale dei proprietari (50% / 36%)", euro(r.detrazioneAnno), { sub: "per 10 anni; per il 2027 in attesa di approvazione" });
 
     /* grafico */
     var gy = 372; titolo(X, gy, "IL CONTO DEL CONDOMINIO, ANNO PER ANNO", LW);
@@ -145,7 +151,7 @@
     punti(cx2, ty + 22, [
       "Scadenza: l'incentivo si può chiedere al GSE fino al " + SCADENZA + " (o prima, se si esaurisce la potenza prevista di 5 GW). L'impianto deve essere in funzione per quella data.",
       "In assemblea basta la maggioranza dei presenti che rappresenti almeno metà dei millesimi (art. 1120 c.c.).",
-      "La detrazione fiscale si somma all'incentivo: ogni proprietario la recupera in 10 anni.",
+      "La detrazione fiscale si somma all'incentivo: 50% sull'abitazione principale, 36% negli altri casi, in 10 anni (per il 2027 in attesa di approvazione).",
       "CER Hub segue pratiche GSE e rendiconto annuale. Valutazione gratuita: info@cerhub.it"
     ]);
 
@@ -179,14 +185,14 @@
             '<label><input type="radio" name="chsim-paga" value="0" checked><span>Tutto subito</span></label>' +
             '<label><input type="radio" name="chsim-paga" value="1"><span>A rate</span></label></div>' +
           '<div class="chsim-rate" id="chsim-rate" hidden>' +
-            '<label for="chsim-anni">Durata</label><select id="chsim-anni"><option value="5">5 anni</option><option value="7">7 anni</option><option value="10" selected>10 anni</option></select>' +
-            '<label for="chsim-tan">Tasso (TAN) %</label><input type="number" id="chsim-tan" min="0" max="15" step="0.1" value="' + D.tan + '" inputmode="decimal">' +
+            '<label for="chsim-mesi">Durata</label><select id="chsim-mesi"><option value="24">2 anni</option><option value="36">3 anni</option><option value="60">5 anni</option><option value="84">7 anni</option><option value="120" selected>10 anni</option></select>' +
+            '<label for="chsim-tan">Tasso %</label><input type="number" id="chsim-tan" min="0" max="20" step="0.05" value="' + D.tan + '" inputmode="decimal">' +
           '</div></div>' +
       '</div>' +
       '<details class="chsim-avanzate"><summary>Ipotesi di calcolo (si possono cambiare)</summary><div class="chsim-campi chsim-campi--piccoli">' +
         '<div class="chsim-campo"><label for="chsim-casa">Consumo medio di un appartamento (kWh l\'anno)</label><input type="number" id="chsim-casa" min="300" max="8000" step="100" value="' + D.consumoCasa + '" inputmode="numeric"><small>Lo trovi in bolletta. Seconde case: di solito 800–1.500.</small></div>' +
         '<div class="chsim-campo"><label for="chsim-comune">Consumo delle parti comuni (kWh l\'anno)</label><input type="number" id="chsim-comune" min="0" max="100000" step="100" placeholder="stima automatica" inputmode="numeric"><small>Ascensore, luci scale, cancello: è nella bolletta condominiale.</small></div>' +
-        '<div class="chsim-campo"><label for="chsim-detr">Detrazione fiscale</label><select id="chsim-detr"><option value="0">nessuna</option><option value="30">30%</option><option value="36" selected>36%</option><option value="50">50%</option></select><small>Per il 2027 la legge di bilancio è in approvazione: 36% è l\'ipotesi prudente, 50% sull\'abitazione principale se confermato.</small></div>' +
+        '<div class="chsim-campo"><label for="chsim-prime">Quanti appartamenti sono abitazione principale?</label><input type="number" id="chsim-prime" min="0" max="60" step="1" placeholder="stima: metà" inputmode="numeric"><small>Per loro la detrazione fiscale è al 50%, per gli altri al 36%. Per il 2027 è in attesa di approvazione.</small></div>' +
         '<div class="chsim-campo"><label for="chsim-costo">Costo dell\'impianto (€, IVA inclusa)</label><input type="number" id="chsim-costo" min="1000" max="500000" step="100" placeholder="prezzo di listino" inputmode="numeric"><small>Se avete già un preventivo, scrivetelo qui.</small></div>' +
         '<div class="chsim-campo"><label for="chsim-vendita">Prezzo dell\'energia venduta (€/kWh)</label><input type="number" id="chsim-vendita" min="0.03" max="0.30" step="0.01" value="' + D.prezzoVendita + '" inputmode="decimal"><small>Nel 2026 è stato molto più alto: 0,09 è un valore prudente.</small></div>' +
       '</div></details>';
@@ -196,7 +202,7 @@
     function v(id) { var n = el.querySelector("#" + id); return n ? n.value : ""; }
     function scelto(nome) { var n = el.querySelector('input[name="' + nome + '"]:checked'); return n ? n.value : ""; }
     function num(id) { var s = String(v(id)).replace(",", "."); return s === "" || isNaN(Number(s)) ? null : Number(s); }
-    var i = { unita: num("chsim-unita"), kw: num("chsim-kw"), tetto: scelto("chsim-tetto"), rate: scelto("chsim-paga") === "1", anni: num("chsim-anni"), consumoComune: num("chsim-comune"), costo: num("chsim-costo"), detrazione: num("chsim-detr") };
+    var i = { unita: num("chsim-unita"), kw: num("chsim-kw"), tetto: scelto("chsim-tetto"), rate: scelto("chsim-paga") === "1", mesi: num("chsim-mesi"), consumoComune: num("chsim-comune"), costo: num("chsim-costo"), primeCase: num("chsim-prime") };
     var tan = num("chsim-tan"), casa = num("chsim-casa"), ven = num("chsim-vendita");
     if (tan !== null) i.tan = tan; if (casa !== null) i.consumoCasa = casa; if (ven !== null) i.prezzoVendita = ven;
     return i;
@@ -220,30 +226,34 @@
     function k(cl, l, v, s) { return '<div class="chsim-k ' + cl + '"><span class="chsim-k-l">' + l + '</span><strong>' + v + '</strong><span class="chsim-k-s">' + s + '</span></div>'; }
     function tr(a, b, sub, cl) { return '<tr' + (cl ? ' class="' + cl + '"' : '') + '><th scope="row">' + a + (sub ? '<small>' + sub + '</small>' : '') + '</th><td>' + b + '</td></tr>'; }
     var out = '<div class="chsim-kpi">' +
-      k("chsim-k--costo", "Costo per appartamento", p.rate ? h(euro2(u.rata)) + ' <em>al mese</em>' : h(euro(u.costo)), p.rate ? "per " + p.anni + " anni, quota media" : "una sola volta, quota media") +
-      k("", "Ritorno per appartamento", h(euro(u.nettoAnno)) + " <em>l'anno</em>", p.detrazione > 0 ? "più " + h(euro(u.detrazioneAnno)) + " l'anno di detrazione fiscale" : "in minori spese condominiali") +
+      k("chsim-k--costo", "Costo per appartamento", p.rate ? h(rataTesto(u.rata)) + ' <em>al mese</em>' : h(euro(u.costo)), p.rate ? "per " + durataTesto(p.mesi) + ", quota media" : "una sola volta, quota media") +
+      k("", "Ritorno per appartamento", h(euro(u.nettoAnno)) + " <em>l'anno</em>", h(detrTesto(u))) +
       k("", "L'impianto si ripaga in", h(anniTesto(r.rientro)), "l'incentivo GSE dura 20 anni") +
       k("", "Guadagno in 20 anni", h(euro(r.guadagno20)), h(euro(u.guadagno20)) + " per appartamento, tolte tutte le spese") + '</div>';
     if (p.rate) {
-      var tot = u.nettoMese + u.detrazioneMese, max = Math.max(u.rata, tot) || 1;
+      var tot = u.nettoMese + u.detrazioneAltri / 12, totPrima = u.nettoMese + u.detrazionePrima / 12, max = Math.max(u.rata, tot) || 1;
       out += '<div class="chsim-mese"><h4>Ogni mese, per appartamento</h4>' +
         '<div class="chsim-barra"><span>Rata</span><i style="width:' + (u.rata / max * 100).toFixed(0) + '%" class="chsim-b-rata"></i><b>' + h(euro2(u.rata)) + '</b></div>' +
         '<div class="chsim-barra"><span>Ritorno</span><i style="width:' + (tot / max * 100).toFixed(0) + '%" class="chsim-b-rit"></i><b>' + h(euro2(tot)) + '</b></div>' +
         '<p>' + (tot >= u.rata ? "Il ritorno medio copre la rata: l'impianto si paga da solo già durante le rate." : "Durante le rate il ritorno copre " + (tot / u.rata * 100).toFixed(0) + "% della rata; finite le rate resta tutto il ritorno.") +
-        ' Esempio con ' + r.nRate + ' rate mensili al tasso (TAN) del ' + dec(p.tan, 1) + '%: rata del condominio ' + h(euro2(r.rata)) + ', interessi totali ' + h(euro(r.interessi)) + '. Non è un\'offerta di finanziamento.</p></div>';
+        ' Il ritorno comprende la detrazione al 36%; con l\'abitazione principale (50%) sale a ' + h(euro2(totPrima)) + '.</p>' +
+        '<p>Esempio di rata: ' + h(pianoTesto(r)) + '. Per tutto il condominio: ' + h(euro(r.rata)) + ' al mese, interessi totali ' + h(euro(r.interessi)) + '.' +
+        (r.piano.fuoriPiano ? ' Attenzione: la quota è fuori dai limiti abituali di un finanziamento (da 500 a 30.000 €).' : '') +
+        ' Condizioni di un finanziamento al consumo disponibile a dicembre 2026, chiesto da ciascun proprietario e soggetto all\'approvazione della finanziaria. Non è un\'offerta di CER Hub.</p></div>';
     }
     out += '<div class="chsim-dettaglio"><table class="chsim-tab"><caption>Quanto si spende</caption><tbody>' +
       tr("Impianto da " + dec(p.kw, 0) + " kW, chiavi in mano", h(euro(p.costo)), "installazione e pratiche comprese, IVA 10% inclusa") +
       tr("Quota media per appartamento", h(euro(u.costo)), "diviso in parti uguali tra " + p.unita) +
-      (p.rate ? tr("Oppure in " + r.nRate + " rate mensili", h(euro2(r.rata)), "per appartamento " + h(euro2(u.rata)) + " al mese") : "") +
+      (p.rate ? tr("Oppure a rate, per appartamento", h(euro(u.rata)) + " al mese", r.nRate + " rate; tutto il condominio " + h(euro(r.rata)) + " al mese") : "") +
       tr("Gestione, ogni anno", h(euro(r.gestione)), "manutenzione, assicurazione, pratiche GSE") +
       '</tbody></table><table class="chsim-tab"><caption>Quanto rende ogni anno</caption><tbody>' +
       tr("Luce delle parti comuni risparmiata", h(euro(r.risparmio)), intero(e.autoconsumo) + " kWh usati subito da ascensore e luci") +
       tr("Energia venduta alla rete", h(euro(r.vendita)), intero(e.immessa) + " kWh ritirati e pagati dal GSE") +
       tr("Incentivo GSE sull'energia condivisa", h(euro(r.incentivo)), intero(e.condivisa) + " kWh consumati nelle case mentre l'impianto produce") +
       tr("Totale per il condominio", h(euro(r.benefici)), "", "chsim-tot") +
-      (p.detrazione > 0 ? tr("Detrazione fiscale dei proprietari (" + dec(p.detrazione, 0) + "%)", h(euro(r.detrazioneAnno)), "per 10 anni, nella dichiarazione dei redditi") : "") +
+      tr("Detrazione fiscale dei proprietari (50% / 36%)", h(euro(r.detrazioneAnno)), "per 10 anni, nella dichiarazione dei redditi") +
       '</tbody></table></div>' +
+      '<p class="chsim-note chsim-note--detr">' + h(NOTA_DETRAZIONE) + '</p>' +
       '<p class="chsim-mwh"><strong>Quanto vale davvero l\'incentivo GSE?</strong> Questo condominio matura 1 MWh incentivato (1.000 kWh) ' + h(ogniQuanto(r.giorniPerMwh)) + ': ' + dec(e.condivisa / 1000, 1) + ' MWh l\'anno, pagati ' + dec(r.tariffa.totale * 1000, 0) + ' € l\'uno. L\'incentivo è solo una delle tre voci: il resto arriva dalla luce risparmiata e dall\'energia venduta.</p>' +
       '<div class="chsim-grafico"><h4>Il conto del condominio, anno per anno</h4>' + grafico(r) + '<p>' + (p.rate ? "Saldo dall'inizio: benefici e detrazioni meno rate e gestione." : "Saldo dall'inizio: dove le barre diventano verdi, l'impianto si è ripagato.") + '</p></div>' +
       '<div class="chsim-azioni"><button type="button" class="chsim-btn chsim-btn--pdf" id="chsim-pdf">Scarica il riepilogo in PDF (1 pagina)</button>' +

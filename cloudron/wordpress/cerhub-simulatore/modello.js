@@ -8,6 +8,13 @@
    - tariffa incentivante GSE (D.M. 414/2023, impianti fino a 200 kW):
      80 + max(0; 180 - prezzo zonale), al massimo 120 EUR/MWh, + 10 EUR/MWh
      per il fotovoltaico al Nord; contributo di valorizzazione ARERA 10 EUR/MWh;
+   - detrazione fiscale 50% (abitazione principale) e 36% (altri immobili) in
+     10 anni: per le spese 2027 e' nel disegno di legge di bilancio, ancora da
+     approvare al 16/12/2026;
+   - rate: stesse regole di un finanziamento al consumo "a rata chiara" oggi
+     sul mercato (tasso di calcolo 9,95%, nessuna spesa, prima rata dopo 2
+     mesi, rata arrotondata per eccesso all'euro intero, da 500 a 30.000 EUR),
+     applicato alla quota del singolo appartamento;
    - prezzi dell'impianto: listino dicembre 2026 di un installatore del
      territorio, chiavi in mano, IVA 10% compresa (tabella PREZZI). */
 (function (root) {
@@ -32,13 +39,34 @@
   var MESE_CASA = [1.10, 1.00, 0.95, 0.90, 0.90, 1.00, 1.15, 1.10, 0.95, 0.92, 1.00, 1.08];
   /* tipi di giornata: [quota dei giorni, produzione rispetto alla media] */
   var GIORNATE = [[0.6, 1.35], [0.4, 0.475]];
+  var DETR_PRIMA = 50, DETR_ALTRI = 36;
+  var RATE = { durate: [24, 36, 60, 84, 120], decorrenza: 2, minimo: 500, massimo: 30000 };
+
+  /* rata mensile sulla quota di un appartamento, TAN e TAEG effettivi */
+  function pianoRate(importo, mesi, tasso) {
+    var r = tasso / 100 / 12, cap = importo * Math.pow(1 + r, RATE.decorrenza - 1);
+    var esatta = r > 0 ? cap * r / (1 - Math.pow(1 + r, -mesi)) : cap / mesi;
+    var rata = Math.ceil(esatta - 1e-9);
+    function tassoMese(primo) {
+      var lo = 0, hi = 0.1, k, j;
+      for (k = 0; k < 200; k++) {
+        var mid = (lo + hi) / 2, v = 0;
+        for (j = 0; j < mesi; j++) v += rata / Math.pow(1 + mid, j + primo);
+        if (v > importo) lo = mid; else hi = mid;
+      }
+      return (lo + hi) / 2;
+    }
+    var i = tassoMese(RATE.decorrenza);
+    return { rata: rata, tan: Math.round(i * 12 * 10000) / 100, taeg: Math.round((Math.pow(1 + i, 12) - 1) * 10000) / 100,
+      totale: rata * mesi, interessi: rata * mesi - importo, fuoriPiano: importo < RATE.minimo || importo > RATE.massimo };
+  }
 
   var DEFAULT = {
     unita: 20, kw: 20, tetto: "falde",
-    rate: false, anni: 10, tan: 6.0,
+    rate: false, mesi: 120, tan: 9.95,
+    primeCase: null,         // appartamenti che sono abitazione principale (null = meta')
     consumoCasa: 2200,       // kWh l'anno per appartamento
     consumoComune: null,     // kWh l'anno delle parti comuni (null = stima)
-    detrazione: 36,          // % in 10 anni
     prezzoVendita: 0.09,     // EUR/kWh energia immessa (ritiro dedicato)
     prezzoBolletta: 0.28,    // EUR/kWh evitati sulle parti comuni
     costo: null,             // EUR IVA inclusa (null = listino)
@@ -108,11 +136,11 @@
     p.kw = limita(p.kw, KW_MIN, KW_MAX);
     p.tetto = p.tetto === "piano" ? "piano" : "falde";
     p.rate = !!p.rate;
-    p.anni = Math.round(limita(p.anni, 1, 15));
-    p.tan = limita(p.tan, 0, 15);
+    p.mesi = RATE.durate.indexOf(Number(p.mesi)) >= 0 ? Number(p.mesi) : 120;
+    p.tan = limita(p.tan, 0, 20);
+    p.primeCase = (p.primeCase === null) ? Math.round(p.unita / 2) : Math.round(limita(p.primeCase, 0, p.unita));
     p.consumoCasa = limita(p.consumoCasa, 300, 8000);
     p.consumoComune = (p.consumoComune === null) ? 2500 + 150 * p.unita : limita(p.consumoComune, 0, 100000);
-    p.detrazione = limita(p.detrazione, 0, 50);
     p.prezzoVendita = limita(p.prezzoVendita, 0.03, 0.30);
     p.prezzoBolletta = limita(p.prezzoBolletta, 0.10, 0.60);
     p.gestionePct = limita(p.gestionePct, 0, 5);
@@ -125,12 +153,14 @@
     var incentivo = e.condivisa * t.totale;
     var benefici = risparmio + vendita + incentivo;
     var gestione = p.costo * p.gestionePct / 100;
-    var detrTot = Math.min(p.costo, 96000 * p.unita) * p.detrazione / 100, detrAnno = detrTot / 10;
+    var quota = p.costo / p.unita;
+    var detrMedia = (DETR_PRIMA * p.primeCase + DETR_ALTRI * (p.unita - p.primeCase)) / p.unita;
+    var detrTot = p.costo * detrMedia / 100, detrAnno = detrTot / 10;
 
-    var rata = 0, interessi = 0, nRate = p.anni * 12;
+    var rata = 0, interessi = 0, nRate = p.mesi, piano = null;
     if (p.rate) {
-      var i = p.tan / 100 / 12;
-      rata = i > 0 ? p.costo * i / (1 - Math.pow(1 + i, -nRate)) : p.costo / nRate;
+      piano = pianoRate(quota, nRate, p.tan);
+      rata = piano.rata * p.unita;
       interessi = rata * nRate - p.costo;
     }
 
@@ -140,7 +170,7 @@
       var b = benefici * Math.pow(0.995, y - 1) - gestione + (y <= 10 ? detrAnno : 0);
       ben20 += b;
       contanti.push(contanti[y - 1] + b);
-      saldo.push(saldo[y - 1] + b - (p.rate && y <= p.anni ? rata * 12 : 0));
+      saldo.push(saldo[y - 1] + b - (p.rate && y <= p.mesi / 12 ? rata * 12 : 0));
     }
     var rientro = null;
     for (y = 1; y <= 20; y++) if (contanti[y] >= 0) { rientro = y - 1 + (-contanti[y - 1]) / (contanti[y] - contanti[y - 1]); break; }
@@ -150,12 +180,13 @@
       p: p, listino: listino, energia: e, tariffa: t,
       risparmio: risparmio, vendita: vendita, incentivo: incentivo, benefici: benefici,
       gestione: gestione, nettoAnno1: nettoAnno1, detrazioneTotale: detrTot, detrazioneAnno: detrAnno,
-      rata: rata, interessi: interessi, nRate: nRate,
+      rata: rata, interessi: interessi, nRate: nRate, piano: piano, detrazioneMedia: detrMedia,
       saldo: saldo, rientro: rientro,
       guadagno20: ben20 - p.costo - interessi,
       giorniPerMwh: e.condivisa > 0 ? 365 / (e.condivisa / 1000) : null,
       perUnita: {
-        costo: p.costo / p.unita, rata: rata / p.unita,
+        costo: quota, rata: rata / p.unita,
+        detrazionePrima: quota * DETR_PRIMA / 1000, detrazioneAltri: quota * DETR_ALTRI / 1000,
         nettoAnno: nettoAnno1 / p.unita, nettoMese: nettoAnno1 / p.unita / 12,
         detrazioneAnno: detrAnno / p.unita, detrazioneMese: detrAnno / p.unita / 12,
         guadagno20: (ben20 - p.costo - interessi) / p.unita
@@ -164,7 +195,7 @@
   }
 
   var api = { calcola: calcola, prezzoListino: prezzoListino, DEFAULT: DEFAULT,
-    KW_MIN: KW_MIN, KW_MAX: KW_MAX, UNITA_MIN: UNITA_MIN, UNITA_MAX: UNITA_MAX, RESA: RESA };
+    DETR_PRIMA: DETR_PRIMA, DETR_ALTRI: DETR_ALTRI, RATE: RATE, KW_MIN: KW_MIN, KW_MAX: KW_MAX, UNITA_MIN: UNITA_MIN, UNITA_MAX: UNITA_MAX, RESA: RESA };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.CerhubModello = api;
 })(typeof window !== "undefined" ? window : this);

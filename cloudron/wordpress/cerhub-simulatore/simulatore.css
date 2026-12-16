@@ -53,6 +53,8 @@
 .chsim .chsim-btn--contatto{background:#fff;color:var(--v)}
 .chsim .chsim-btn--contatto:hover,.chsim .chsim-btn--contatto:focus{background:var(--vc);color:var(--vs)}
 .chsim-note{font-size:11.5px;color:#666;line-height:1.45;margin:0}
+.chsim-note--detr{margin:-4px 0 14px}
+.chsim-mese p+p{font-size:11.5px;color:#666}
 .chsim-statico{font-size:14px}
 .chsim--pronto .chsim-statico{display:none}
 @media (max-width:520px){.chsim-k strong{font-size:22px}.chsim-rate{grid-template-columns:auto 1fr}.chsim .chsim-btn{min-width:100%}}
